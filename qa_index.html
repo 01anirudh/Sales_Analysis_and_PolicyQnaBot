@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Policy QnA Bot | Jubilant Assesment</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="qa_style.css"/>
+</head>
+<body>
+
+<!-- header -->
+<header>
+  <div class="logobox"></div>
+  <div class="hdr-txt">
+    <h1>Policy Q&amp;A Bot</h1>
+    <p>Jubilant Data Science Assesment — Assignement 2</p>
+  </div>
+  <div class="online-status">
+    <div class="greendot"></div>
+    Online
+  </div>
+</header>
+
+<div class="main-wrap">
+
+  <!-- sidebar -->
+  <aside class="leftpanel">
+
+    <h2>Policy Documants</h2>
+
+    <div class="pol-card">
+      <div class="pol-card-hdr">
+         <span class="badgelbl leave">Leave Policy</span>
+      </div>
+      <ul>
+        <li>15 paid leaves / year</li>
+        <li>10 sick days / year</li>
+        <li>Matarnity leave: 26 weeks</li>
+        <li>Max 3 consecutive casual days</li>
+        <li>Unused leaves cant be carried forward</li>
+      </ul>
+    </div>
+
+    <div class="pol-card">
+      <div class="pol-card-hdr">
+        <span class="badgelbl it">IT Policy</span>
+      </div>
+      <ul>
+        <li>VPN mandatary for remote work</li>
+        <li>No password sharing</li>
+        <li>Use company-issued laptop</li>
+        <li>Updated antivirus requierd</li>
+        <li>USB devices need IT approvall</li>
+      </ul>
+    </div>
+
+    <div class="pol-card">
+      <div class="pol-card-hdr">
+         <span class="badgelbl travel">Travel Policy</span>
+      </div>
+      <ul>
+        <li>Pre-approval requierd</li>
+        <li>Economy class for domestic</li>
+        <li>Hotel limit: Rs.5,000/night</li>
+        <li>Meal allowence: Rs.1,000/day</li>
+        <li>Claims within 7 days of travel</li>
+      </ul>
+    </div>
+
+    <div style="margin-top:4px;">
+      <h2 style="margin-bottom:8px;">Sugested Questions</h2>
+      <div class="sug-list" id="chiparea"></div>
+    </div>
+
+  </aside>
+
+  <!-- chat section -->
+  <section class="chat-wrap">
+    <div id="msgbox">
+      <div class="welc-box" id="welcomeDiv">
+        <div class="bigicon">--</div>
+        <h2>Ask anything about company policies</h2>
+        <p>I can answer questions about leave entitelments, IT rules, and travel guidelnes. Try one of the sugested questions on the left, or type your own.</p>
+      </div>
+    </div>
+
+    <div class="hint-txt">Press <strong>Enter</strong> to send · <strong>Shift+Enter</strong> for new line</div>
+
+    <div class="input-section">
+      <textarea
+        id="txtinput"
+        rows="1"
+        placeholder="Ask a policy question..."
+        autocomplete="off"
+      ></textarea>
+      <button id="gobtn" title="Send">Send</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  // sugested question list
+  var qlist = [
+    "How many paid leaves do employees get per year?",
+    "Can I carry forward unused leaves?",
+    "Is VPN required for working from home?",
+    "Can I use personal USB devices at work?",
+    "What is the hotel reimbursment limit?",
+    "Do I need approval for international travel?",
+    "What is the matarnity leave duration?",
+    "How many sick days am I entiteled to?",
+    "What is the overtime policy?",
+  ];
+
+  var srcClass = {
+    "Leave Policy" : "leave",
+    "IT Policy":"it",
+    "Travel Policy" :"travel",
+  };
+
+  var srcIcon = {
+    "Leave Policy" :"[Leave]",
+    "IT Policy":"[IT]",
+    "Travel Policy":"[Travel]",
+  };
+
+  // add chips to sidebar
+  var chipArea = document.getElementById("chiparea");
+  qlist.forEach(function(q){
+    var btn = document.createElement("button");
+    btn.className = "chipbtn";
+    btn.textContent = q;
+    btn.addEventListener("click",function(){ doSend(q); });
+    chipArea.appendChild(btn);
+  });
+
+  var txtbox  = document.getElementById("txtinput");
+  var goBtn   = document.getElementById("gobtn");
+  var msgArea = document.getElementById("msgbox");
+
+  txtbox.addEventListener("keydown",function(e){
+    if(e.key==="Enter" && !e.shiftKey){
+      e.preventDefault();
+      triggerSend();
+    }
+  });
+  goBtn.addEventListener("click",triggerSend);
+
+  // auto grow the textarea
+  txtbox.addEventListener("input",function(){
+    txtbox.style.height = "auto";
+    txtbox.style.height = Math.min(txtbox.scrollHeight,120)+"px";
+  });
+
+  function triggerSend(){
+    var val = txtbox.value.trim();
+    if(!val) return;
+    doSend(val);
+    txtbox.value = "";
+    txtbox.style.height = "44px";
+  }
+
+  async function doSend(qry){
+    rmWelcome();
+    addUserMsg(qry);
+    var loadingRow = addTyping();
+    goBtn.disabled = true;
+
+    try{
+      var resp = await fetch("/api/ask",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({query:qry}),
+      });
+      var info = await resp.json();
+      loadingRow.remove();
+      addBotMsg(info);
+    }catch(er){
+      loadingRow.remove();
+      addBotMsg({answer:"[Error] Could not reach the server. Make sure qa_app.py is running.",found:false,source:null,score:0});
+    }finally{
+      goBtn.disabled = false;
+      txtbox.focus();
+    }
+  }
+
+  function rmWelcome(){
+    var ww = document.getElementById("welcomeDiv");
+    if(ww) ww.remove();
+  }
+
+  function addUserMsg(txt){
+    var rw = document.createElement("div");
+    rw.className = "msgrow user";
+    rw.innerHTML = `
+      <div class="avtr user">[U]</div>
+      <div class="bbl">${cleanHtml(txt)}</div>
+    `;
+    msgArea.appendChild(rw);
+    goDown();
+  }
+
+  function addBotMsg(d){
+    var cls   = d.source ? srcClass[d.source] : "none";
+    var ico   = d.source ? srcIcon[d.source]  : "[?]";
+    var lbl   = d.source || "Not found";
+
+    var rw = document.createElement("div");
+    rw.className = "msgrow bot";
+    rw.innerHTML = `
+      <div class="avtr bot">[B]</div>
+      <div class="bbl">
+        ${cleanHtml(d.answer)}
+        <div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="srctag ${cls}">${ico} ${lbl}</span>
+          ${d.found ? `<span class="confscore">confidence: ${(d.score*100).toFixed(1)}%</span>` : ""}
+        </div>
+      </div>
+    `;
+    msgArea.appendChild(rw);
+    goDown();
+  }
+
+  function addTyping(){
+    var rw = document.createElement("div");
+    rw.className = "msgrow bot";
+    rw.innerHTML = `
+      <div class="avtr bot">[B]</div>
+      <div class="bbl typingbbl">
+        <span></span><span></span><span></span>
+      </div>
+    `;
+    msgArea.appendChild(rw);
+    goDown();
+    return rw;
+  }
+
+  function goDown(){
+    msgArea.scrollTop = msgArea.scrollHeight;
+  }
+
+  function cleanHtml(s){
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+</script>
+</body>
+</html>
